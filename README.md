@@ -79,7 +79,7 @@ as a string of `N`, `E`, `S`, `W`.
 
 ## Maze generation algorithm
 
-<!-- TODO (makrivor): describe and justify the algorithm. -->
+
 Iterative depth-first search (recursive backtracker) with a seeded random
 generator. When `PERFECT=False`, extra passages are opened to create loops.
 The shortest path is computed with breadth-first search.

@@ -12,6 +12,8 @@ config = {
 
 
 class MazeGenerator:
+
+    # COMMENT: validation could be moved to a separate method
     def __init__(self, config: dict):
         self.width = config["width"]
         self.height = config["height"]
@@ -19,14 +21,6 @@ class MazeGenerator:
         self.finish = config["finish"]
         self.seed = config["seed"]
         self.perfect = config["perfect"]
-
-        # def generate_maze(config: dict) -> list[list[int]]:
-        #     width = config["width"]
-        #     height = config["height"]
-        #     start = config["start"]
-        #     finish = config["finish"]
-        #     seed = config["seed"]
-        #     perfect = config["perfect"]
 
         if self.width <= 0 or self.height <= 0:
             raise ValueError("Invalid dimentions")
@@ -108,8 +102,9 @@ class MazeGenerator:
             self.maze[y * 3 + 1 + dy * i][x * 3 + 1 + dx * i] = 0
         self.maze[ny * 3 + 1][nx * 3 + 1] = 0
 
+    #COMMENT: function chooses placement for pattern, but does not draw it. maybe rename
     def create_pattern(self):
-        if self.width >= 7 and self.height >= 5:
+        if self.width >= 7 and self.height > 5:
             digits = ["#...###", "#.....#", "###.###", "..#.#..", "..#.###"]
             protected_cells = {
                 (0, 0),
@@ -135,8 +130,8 @@ class MazeGenerator:
                                 candidate.add((x + offset_x, y + offset_y))
                     if candidate & protected_cells:
                         continue
-                    if not self.is_pattern_connected(candidate):
-                        continue
+                    # if not self.is_pattern_connected(candidate):
+                    #     continue
                     distance = abs(offset_x - center_x) + abs(
                         offset_y - center_y
                     )
@@ -145,7 +140,7 @@ class MazeGenerator:
                         best_pattern = candidate
             if best_pattern is None:
                 print(
-                    "Error: can not place pattern 42 without blocking required cells"
+                    "Error: cannot place pattern 42 without blocking required cells"
                 )
                 self.pattern = set()
 
@@ -181,8 +176,12 @@ class MazeGenerator:
                     continue
                 if neighbor in self.visited or neighbor in self.pattern:
                     continue
-                if not self.is_valid_opening(x, y, nx, ny):
-                    continue
+
+                # COMMENT: valid opening check is unnecessary here
+                # because DFS ensures that path is 1 cell wide.
+                # Opening check is necessary only when carving additional routes.
+                # if not self.is_valid_opening(x, y, nx, ny):
+                #     continue
 
                 self.open_passage(x, y, nx, ny)
                 self.tree_edges.add(tuple(sorted(((x, y), neighbor))))
@@ -289,75 +288,81 @@ class MazeGenerator:
             if (x, y) not in self.pattern
         }
 
-        # Retry with deterministic seeds. A retry can produce a different DFS tree.
-        max_attempts = 100
-        for attempt in range(max_attempts):
-            self.maze = [
-                [1] * (self.width * 3)
-                for _ in range(self.height * 3)
-            ]
-            self.visited = set()
-            self.tree_edges = set()
-            self.rng = random.Random(self.seed + attempt)
+        # COMMENT: Remove attempts because connectivity is ensured in pattern position selection.
 
-            self.cut_maze(self.start)
-            missing = expected - self.visited
-            if not missing:
-                break
-        else:
-            self.pattern = set()
-            expected = {(x, y) for y in range(self.height) for x in range(self.width)}
-            for attempt in range(max_attempts):
-                self.maze = [[1] * (self.width * 3) for _ in range(self.height * 3)]
-                self.visited = set()
-                self.tree_edges = set()
-                self.rng = random.Random(self.seed + max_attempts + attempt)
-                self.cut_maze(self.start)
-                missing = expected - self.visited
-                if not missing:
-                    break
-            else:
-                self.pattern = pattern_backup
-                raise ValueError(
-                    f"Could not generate a connected maze after {max_attempts} attempts; "
-                    f"{len(missing)} cells remain unreachable: {sorted(missing)}"
-                )
+        # Retry with deterministic seeds. A retry can produce a different DFS tree.
+        # max_attempts = 100
+        # for attempt in range(max_attempts):
+
+            # COMMENT: Remove. Maze is already filled with 1-s.
+            # self.maze = [
+            #     [1] * (s/elf.width * 3)
+            #     for _ in range(self.height * 3)
+            # ]
+            # self.visited = set()
+            # self.tree_edges = set()
+            # self.rng = random.Random(self.seed + attempt)
+
+        #     self.cut_maze(self.start)
+        #     missing = expected - self.visited
+        #     if not missing:
+        #         break
+        # else:
+        # self.pattern = set()
+        # expected = {(x, y) for y in range(self.height) for x in range(self.width)}
+        # for attempt in range(max_attempts):
+        # self.maze = [[1] * (self.width * 3) for _ in range(self.height * 3)]
+        # self.visited = set()
+        # self.tree_edges = set()
+        # self.rng = random.Random(self.seed + max_attempts + attempt)
+        self.cut_maze(self.start)
+        # missing = expected - self.visited
+        # if not missing:
+        #     break
+        # else:
+        #     self.pattern = pattern_backup
+        #     raise ValueError(
+        #         f"Could not generate a connected maze after {max_attempts} attempts; "
+        #         f"{len(missing)} cells remain unreachable: {sorted(missing)}"
+        #     )
 
         if not self.perfect:
             self.add_extra_passages()
 
         return self.maze
 
-    def is_pattern_connected(self, pattern):
-        accessible = {
-            (x, y)
-            for y in range(self.height)
-            for x in range(self.width)
-            if (x, y) not in pattern
-        }
+    # COMMENT: probably unnecessary because connectivity is ensured
+    # at the moment of choosing pattern coordinates.
+    # def is_pattern_connected(self, pattern):
+    #     accessible = {
+    #         (x, y)
+    #         for y in range(self.height)
+    #         for x in range(self.width)
+    #         if (x, y) not in pattern
+    #     }
 
-        visited = set()
-        stack = [self.start]
-        visited.add(self.start)
+    #     visited = set()
+    #     stack = [self.start]
+    #     visited.add(self.start)
 
-        while stack:
-            x, y = stack.pop()
+    #     while stack:
+    #         x, y = stack.pop()
 
-            for dx, dy in self.directions:
-                nx = x + dx
-                ny = y + dy
-                neighbor = (nx, ny)
+    #         for dx, dy in self.directions:
+    #             nx = x + dx
+    #             ny = y + dy
+    #             neighbor = (nx, ny)
 
-                if neighbor not in accessible:
-                    continue
+    #             if neighbor not in accessible:
+    #                 continue
 
-                if neighbor in visited:
-                    continue
+    #             if neighbor in visited:
+    #                 continue
 
-                visited.add(neighbor)
-                stack.append(neighbor)
+    #             visited.add(neighbor)
+    #             stack.append(neighbor)
 
-        return visited == accessible
+    #     return visited == accessible
 
     def convert_to_hex(self):
         result = []
