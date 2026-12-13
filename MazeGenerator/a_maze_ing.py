@@ -3,6 +3,14 @@ from collections import deque
 
 
 class MazeGenerator:
+    NORTH, EAST, SOUTH, WEST = 1, 2, 4, 8
+
+    OPPOSITE = {NORTH: SOUTH, SOUTH: NORTH, WEST: EAST, EAST: WEST}
+
+    NEIGHBORS = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+
+    DIRECTIONS = {(0, -1): NORTH, (1, 0): EAST, (0, 1): SOUTH, (-1, 0): WEST}
+
     def __init__(self, config: dict):
         self.width = config["width"]
         self.height = config["height"]
@@ -14,14 +22,81 @@ class MazeGenerator:
         self.validate_input()
 
         self.rng = random.Random(self.seed)
-        self.maze = [
-            [1] * (self.width * 3) for _ in range(self.height * 3)
-        ]  # because wall+cell+wall setback check the last
-        self.directions = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+        self.maze = [[15] * self.width for _ in range(self.height)]
 
         self.visited = set()
         self.tree_edges = set()
         self.pattern = set()
+
+    def open_between(self, x, y, nx, ny) -> None:
+        dx = nx - x
+        dy = ny - y
+        if (dx, dy) not in self.NEIGHBORS:
+            return
+        direction = self.DIRECTIONS[(dx, dy)]
+        opposite = self.OPPOSITE[direction]
+        self.maze[y][x] &= ~direction
+        self.maze[ny][nx] &= ~opposite
+
+    def close_between(self, x, y, nx, ny) -> None:
+        dx = nx - x
+        dy = ny - y
+        if (dx, dy) not in self.NEIGHBORS:
+            return
+        direction = self.DIRECTIONS[(dx, dy)]
+        opposite = self.OPPOSITE[direction]
+        self.maze[y][x] |= direction
+        self.maze[ny][nx] |= opposite
+
+    def is_open(self, x, y, nx, ny) -> bool:
+        if not (
+            (0 <= x < self.width)
+            and (0 <= nx < self.width)
+            and (0 <= y < self.height)
+            and (0 <= ny < self.height)
+        ):
+            return False
+        dx = nx - x
+        dy = ny - y
+        if (dx, dy) not in self.NEIGHBORS:
+            return False
+        direction = self.DIRECTIONS[(dx, dy)]
+        opposite = self.OPPOSITE[direction]
+        return (
+            self.maze[y][x] & direction == 0
+            and self.maze[ny][nx] & opposite == 0
+        )
+
+    def is_open_3x3(self, x, y) -> bool:
+        if not (0 < x < self.width - 1 and 0 < y < self.height - 1):
+            return False
+        if self.maze[y][x] != 0:
+            return False
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dx == 0 and dy == 0:
+                    continue
+                cell = self.maze[y + dy][x + dx]
+                dir_x = (dx, 0)
+                dir_y = (0, dy)
+                for shift, bit in self.DIRECTIONS.items():
+                    if shift in (dir_x, dir_y):
+                        continue
+                    if cell & bit:
+                        return False
+        return True
+
+    def makes_room(self, x, y, nx, ny) -> bool:
+        start_x = max(min(x - 1, nx - 1), 0)
+        start_y = max(min(y - 1, ny - 1), 0)
+        end_x = min(max(x + 1, nx + 1), self.width)
+        end_y = min(max(y + 1, ny + 1), self.height)
+
+        for dy in range(start_y, end_y + 1):
+            for dx in range(start_x, end_x + 1):
+                if self.is_open_3x3(dx, dy):
+                    return False
+        return True
 
     def validate_input(self) -> None:
         if self.width <= 0 or self.height <= 0:
@@ -55,8 +130,7 @@ class MazeGenerator:
 
         return candidate
 
-    # COMMENT: function chooses placement for pattern, but does not draw it. maybe rename
-    def create_pattern(self):
+    def place_pattern(self):
         if self.width >= 9 and self.height >= 7:
             protected_cells = {
                 self.start,
@@ -64,13 +138,15 @@ class MazeGenerator:
             }
 
             if self.perfect:
-                protected_cells.update({
-                    (0, 0),
-                    (self.width - 1, 0),
-                    (0, self.height - 1),
-                    (self.width - 1, self.height - 1),
-                    (self.width // 2, self.height // 2)
-                })
+                protected_cells.update(
+                    {
+                        (0, 0),
+                        (self.width - 1, 0),
+                        (0, self.height - 1),
+                        (self.width - 1, self.height - 1),
+                        (self.width // 2, self.height // 2),
+                    }
+                )
 
             center_x = (self.width - 7) // 2  # for make it in center
             center_y = (self.height - 5) // 2
@@ -106,7 +182,8 @@ class MazeGenerator:
                         self.pattern = candidate
                         return
             print(
-                "Error: pattern 42 overlaps protected cells (start, finish, corners etc.)"
+                "Error: pattern 42 overlaps protected cells ",
+                "(start, finish, corners etc.)",
             )
         else:
             print("Error: maze is too small for pattern 42")
@@ -114,15 +191,16 @@ class MazeGenerator:
         self.pattern = set()
 
     def cut_maze(self, origin_cell):
-        """Iterative randomized DFS; returns the cells reachable under the run limit."""
+        """
+        Iterative randomized DFS;
+        returns the cells reachable under the run limit.
+        """
         stack = [origin_cell]
         self.visited.add(origin_cell)
-        ox, oy = origin_cell
-        self.maze[oy * 3 + 1][ox * 3 + 1] = 0
 
         while stack:
             x, y = stack[-1]
-            neighbors = self.directions
+            neighbors = list(self.NEIGHBORS)
             self.rng.shuffle(neighbors)
             carved = False
 
@@ -135,7 +213,7 @@ class MazeGenerator:
                 if neighbor in self.visited or neighbor in self.pattern:
                     continue
 
-                self.open_passage(x, y, nx, ny)
+                self.open_between(x, y, nx, ny)
                 self.tree_edges.add(tuple(sorted(((x, y), neighbor))))
                 self.visited.add(neighbor)
                 stack.append(neighbor)
@@ -146,17 +224,7 @@ class MazeGenerator:
                 stack.pop()
 
     def generate(self):
-        self.create_pattern()
-        # Fallback: if the restricted pattern prevents a connected maze, retry without it.
-        pattern_backup = set(self.pattern)
-
-        expected = {
-            (x, y)
-            for y in range(self.height)
-            for x in range(self.width)
-            if (x, y) not in self.pattern
-        }
-
+        self.place_pattern()
         self.cut_maze(self.start)
 
         if not self.perfect:
@@ -164,55 +232,21 @@ class MazeGenerator:
 
         return self.maze
 
-    def is_valid_opening(self, x, y, nx, ny):
-        """Return whether opening this adjacent logical edge respects the vertical run limit."""
-        dx = nx - x
-        dy = ny - y
+    def get_maze_walls(self) -> list[tuple[int, int, tuple[int, int]]]:
+        walls = []
+        for y in range(self.height):
+            for x in range(self.width):
+                for dx, dy in ((1, 0), (0, 1)):
+                    nx = x + dx
+                    ny = y + dy
+                    if not (0 <= nx < self.width and 0 <= ny < self.height):
+                        continue
+                    if not self.is_open(x, y, nx, ny):
+                        walls.append((x, y, (dx, dy)))
+        return walls
 
-        if abs(dx) + abs(dy) != 1:
-            return False
-        if not (0 <= x < self.width and 0 <= y < self.height):
-            return False
-        if not (0 <= nx < self.width and 0 <= ny < self.height):
-            return False
-
-        # Physical cells that become open: two wall cells and the destination center.
-        positions = [
-            (y * 3 + 1 + dy * step, x * 3 + 1 + dx * step) for step in (1, 2)
-        ]
-        positions.append((ny * 3 + 1, nx * 3 + 1))
-        original = [self.maze[py][px] for py, px in positions]
-
-        try:
-            for py, px in positions:
-                self.maze[py][px] = 0
-
-            # A center-to-center passage can create a run of four zeros.
-            max_zero_run = 4
-            for col in range(len(self.maze[0])):
-                run = 0
-                for row in range(len(self.maze)):
-                    if self.maze[row][col] == 0:
-                        run += 1
-                        if run > max_zero_run:
-                            return False
-                    else:
-                        run = 0
-            return True
-        finally:
-            for (py, px), value in zip(positions, original):
-                self.maze[py][px] = value
-
-    def open_passage(self, x, y, nx, ny):
-        dx = nx - x
-        dy = ny - y
-
-        for i in range(1, 3):
-            self.maze[y * 3 + 1 + dy * i][x * 3 + 1 + dx * i] = 0
-        self.maze[ny * 3 + 1][nx * 3 + 1] = 0
-
-    def add_extra_passages(self):
-        """Open exactly two valid non-tree edges, or raise a clear error."""
+    def add_extra_passages(self, percent: int = 30):
+        """Break a certain % of available walls."""
         candidates = []
         for y in range(self.height):
             for x in range(self.width):
@@ -247,7 +281,8 @@ class MazeGenerator:
 
         if opened != 2:
             raise ValueError(
-                f"Could open only {opened} additional passages; 2 are required."
+                f"Could open only {opened} additional passages; ",
+                "2 are required.",
             )
 
     def convert_to_hex(self):
@@ -256,54 +291,13 @@ class MazeGenerator:
         for y in range(self.height):
             row = ""
             for x in range(self.width):
-                value = 0
-                # check North
-                if self.maze[y * 3][x * 3 + 1] == 1:
-                    value |= 1
-                    # check East
-                if self.maze[y * 3 + 1][x * 3 + 2] == 1:
-                    value |= 2
-                    # check South
-                if self.maze[y * 3 + 2][x * 3 + 1] == 1:
-                    value |= 4
-                    # check West
-                if self.maze[y * 3 + 1][x * 3] == 1:
-                    value |= 8
-                row += format(value, "X")
+                row += format(self.maze[y][x], "X")
             result.append(row)
         return result
-
-    def path_todirections(self, path):
-        directions = {(0, -1): "N", (1, 0): "E", (0, 1): "S", (-1, 0): "W"}
-        result = ""
-        for i in range(len(path) - 1):
-            x1, y1 = path[i]
-            x2, y2 = path[i + 1]
-            dx = x2 - x1
-            dy = y2 - y1
-            result += directions[(dx, dy)]
-        return result
-
-    def save_maze(self, filename, path):
-        hex_maze = self.convert_to_hex()
-        directions = self.path_todirections(path)
-        with open(filename, "w") as file:
-            for row in hex_maze:
-                file.write(row + "\n")
-            file.write("\n")
-            file.write(f"{self.start[0]},{self.start[1]}\n")
-            file.write(f"{self.finish[0]},{self.finish[1]}\n")
-            file.write(directions + "\n")
 
     def bfs(self):
         start = self.start
         finish = self.finish
-        if self.maze[start[1] * 3 + 1][start[0] * 3 + 1] == 1:
-            return None
-        if self.maze[finish[1] * 3 + 1][finish[0] * 3 + 1] == 1:
-            return None
-        height = len(self.maze) // 3
-        width = len(self.maze[0]) // 3
         if start == finish:
             return [start]
         queue = deque([start])
@@ -314,7 +308,7 @@ class MazeGenerator:
             x, y = queue.popleft()
             if (x, y) == finish:
                 break
-            for dx, dy in self.directions:
+            for dx, dy in self.DIRECTIONS:
                 nx = x + dx
                 ny = y + dy
 
@@ -324,15 +318,7 @@ class MazeGenerator:
                     continue
                 if neighbor in visited_BFS:
                     continue
-
-                # check for physical center of neighbor
-                if self.maze[ny * 3 + 1][nx * 3 + 1] == 1:
-                    continue
-                # check the first physical position
-                if self.maze[y * 3 + 1 + dy][x * 3 + 1 + dx] == 1:
-                    continue
-                # check the second physical position
-                if self.maze[y * 3 + 1 + dy * 2][x * 3 + 1 + dx * 2] == 1:
+                if not self.is_open(x, y, nx, ny):
                     continue
                 visited_BFS.add(neighbor)
                 parent[neighbor] = (x, y)
@@ -354,3 +340,25 @@ class MazeGenerator:
         path.reverse()
 
         return path
+
+    # def path_todirections(self, path):
+    #     directions = {(0, -1): "N", (1, 0): "E", (0, 1): "S", (-1, 0): "W"}
+    #     result = ""
+    #     for i in range(len(path) - 1):
+    #         x1, y1 = path[i]
+    #         x2, y2 = path[i + 1]
+    #         dx = x2 - x1
+    #         dy = y2 - y1
+    #         result += directions[(dx, dy)]
+    #     return result
+
+    # def save_maze(self, filename, path):
+    #     hex_maze = self.convert_to_hex()
+    #     directions = self.path_todirections(path)
+    #     with open(filename, "w") as file:
+    #         for row in hex_maze:
+    #             file.write(row + "\n")
+    #         file.write("\n")
+    #         file.write(f"{self.start[0]},{self.start[1]}\n")
+    #         file.write(f"{self.finish[0]},{self.finish[1]}\n")
+    #         file.write(directions + "\n")
