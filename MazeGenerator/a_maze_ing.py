@@ -228,7 +228,7 @@ class MazeGenerator:
         self.cut_maze(self.start)
 
         if not self.perfect:
-            self.add_extra_passages()
+            self.open_dead_ends()
 
         return self.maze
 
@@ -245,45 +245,78 @@ class MazeGenerator:
                         walls.append((x, y, (dx, dy)))
         return walls
 
-    def add_extra_passages(self, percent: int = 30):
-        """Break a certain % of available walls."""
-        candidates = []
-        for y in range(self.height):
-            for x in range(self.width):
-                cell = (x, y)
-                if cell not in self.visited or cell in self.pattern:
-                    continue
-                for dx, dy in ((1, 0), (0, 1)):
-                    nx, ny = x + dx, y + dy
-                    neighbor = (nx, ny)
-                    if not (0 <= nx < self.width and 0 <= ny < self.height):
-                        continue
-                    if (
-                        neighbor not in self.visited
-                        or neighbor in self.pattern
-                    ):
-                        continue
-                    edge = tuple(sorted((cell, neighbor)))
-                    if edge in self.tree_edges:
-                        continue
-                    candidates.append(edge)
+    def open_dead_end(self, x: int, y: int) -> None:
+        if (
+            (x, y) in self.pattern
+            or self.maze[y][x] not in (14, 13, 11, 7)
+        ):
+            return
+
+        candidates: list[tuple[int, int, int, int]] = []
+
+        for neighbor in self.NEIGHBORS:
+            dx, dy = neighbor
+            nx = x + dx
+            ny = y + dy
+            if (
+                (nx, ny) in self.pattern
+                or not (0 <= nx < self.width)
+                or not (0 <= ny < self.height)
+            ):
+                continue
+            if not self.is_open(x, y, nx, ny):
+                candidates.append((x, y, nx, ny))
 
         self.rng.shuffle(candidates)
-        opened = 0
-        for (x1, y1), (x2, y2) in candidates:
-            if opened == 2:
-                break
-            if not self.is_valid_opening(x1, y1, x2, y2):
-                continue
-            self.open_passage(x1, y1, x2, y2)
-            self.tree_edges.add(tuple(sorted(((x1, y1), (x2, y2)))))
-            opened += 1
 
-        if opened != 2:
-            raise ValueError(
-                f"Could open only {opened} additional passages; ",
-                "2 are required.",
-            )
+        for candidate in candidates:
+            self.open_between(*candidate)
+            if self.makes_room(*candidate):
+                return
+            self.close_between(*candidate)
+
+    def open_dead_ends(self) -> None:
+        dead_ends: list[tuple[int, int]] = []
+
+        for y, row in enumerate(self.maze):
+            for x, cell in enumerate(row):
+                if cell in (14, 13, 11, 7):
+                    dead_ends.append((x, y))
+
+        for dead_end in dead_ends:
+            self.open_dead_end(*dead_end)
+
+    def add_extra_passages(self, percent: int = 30):
+        """Break a certain % of available walls."""
+
+
+        candidates = self.get_maze_walls()
+        opened = 0
+        target = len(candidates) * percent // 100
+
+        self.rng.shuffle(candidates)
+       
+        for  x, y, (dx, dy) in candidates:
+            nx = x+dx
+            ny=y+dy
+            if (x, y) in self.pattern or (nx, ny) in self.pattern:
+                continue
+            self.open_between(x, y, nx, ny)
+            if self.makes_room(x, y, nx, ny) == True:
+                opened += 1
+                if  opened >= target:
+                    break
+                continue
+            else:
+                self.close_between(x, y, nx, ny)
+            # candidates.pop(x, y, (dx, dy)) хз как убрать текущий из списка
+           
+            # if len(candidates) == 0 or opened >= target:
+            #     break
+            
+            
+
+            
 
     def convert_to_hex(self):
         result = []
@@ -341,16 +374,16 @@ class MazeGenerator:
 
         return path
 
-    # def path_todirections(self, path):
-    #     directions = {(0, -1): "N", (1, 0): "E", (0, 1): "S", (-1, 0): "W"}
-    #     result = ""
-    #     for i in range(len(path) - 1):
-    #         x1, y1 = path[i]
-    #         x2, y2 = path[i + 1]
-    #         dx = x2 - x1
-    #         dy = y2 - y1
-    #         result += directions[(dx, dy)]
-    #     return result
+    def path_todirections(self, path):
+        directions = {(0, -1): "N", (1, 0): "E", (0, 1): "S", (-1, 0): "W"}
+        result = ""
+        for i in range(len(path) - 1):
+            x1, y1 = path[i]
+            x2, y2 = path[i + 1]
+            dx = x2 - x1
+            dy = y2 - y1
+            result += directions[(dx, dy)]
+        return result
 
     # def save_maze(self, filename, path):
     #     hex_maze = self.convert_to_hex()
