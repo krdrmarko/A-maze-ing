@@ -11,12 +11,8 @@ MYPY_FLAGS	:= --warn-return-any --warn-unused-ignores \
 
 all: install
 
-$(PYTHON):
-	$(PYTHON_SYS) -m venv $(VENV)
-
-install: $(PYTHON)
-	$(PYTHON) -m pip install --upgrade pip
-	$(PYTHON) -m pip install -r requirements-dev.txt
+install:
+	uv sync
 
 run:
 	$(PYTHON_SYS) a_maze_ing.py $(CONFIG)
