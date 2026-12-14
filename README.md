@@ -107,8 +107,8 @@ specific to this program and is not shipped in the package.
 ## Team and project management
 
 
-makrivor | Maze generation (`mazegen`): algorithm, "42" pattern, perfect/imperfect mazes, shortest path
-ysekioka | I/O and tooling: config parsing and validation, terminal display, Makefile, lint, tests, packaging, README/LICENSE
+makrivor | Maze generation (`mazegen`): algorithm, "42" pattern, perfect/imperfect mazes, shortest path |
+ysekioka | I/O and tooling: config parsing and validation, terminal display, Makefile, lint, tests, packaging, README/LICENSE |
 
 <!-- TODO: planning, what worked, what could be improved, tools used. -->
 
@@ -122,4 +122,4 @@ ysekioka | I/O and tooling: config parsing and validation, terminal display, Mak
 
 ### Use of AI
 
-AI was used to help brainstorm algorithm ideas, check basic Python syntax, run test cases, and pick up ideas for parts of the I/O code (config parser, visualizer, Makefile, tests), which we then reviewed and tested.
+AI was used to help brainstorm algorithm ideas, check basic Python syntax, run test cases.
