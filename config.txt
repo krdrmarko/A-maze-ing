@@ -1,9 +1,9 @@
 # A-Maze-ing default configuration
 # KEY=VALUE, one per line. Lines starting with '#' are comments.
-WIDTH=20
-HEIGHT=15
+WIDTH=11
+HEIGHT=11
 ENTRY=0,0
-EXIT=19,14
+EXIT=10,10
 OUTPUT_FILE=maze.txt
 PERFECT=True
 # Optional: remove SEED for a different maze on every run

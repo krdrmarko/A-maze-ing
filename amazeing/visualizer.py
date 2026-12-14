@@ -115,9 +115,7 @@ def render(
         }
     else:
         palette = PLAIN
-    return "\n".join(
-        "".join(palette[tile] for tile in row) for row in tiles
-    )
+    return "\n".join("".join(palette[tile] for tile in row) for row in tiles)
 
 
 MENU = (

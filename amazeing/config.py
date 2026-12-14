@@ -35,9 +35,7 @@ def _parse_int(key: str, value: str) -> int:
     try:
         return int(value)
     except ValueError:
-        raise ConfigError(
-            f"{key} must be an integer, got '{value}'"
-        ) from None
+        raise ConfigError(f"{key} must be an integer, got '{value}'") from None
 
 
 def _parse_size(key: str, value: str) -> int:

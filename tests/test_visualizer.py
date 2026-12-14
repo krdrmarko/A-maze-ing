@@ -45,9 +45,7 @@ def test_tiles_with_path() -> None:
 
 
 def test_full_cell_is_pattern() -> None:
-    maze = MazeData(
-        grid=[[0xB, 0xF, 0xE]], entry=(0, 0), exit=(2, 0), path=""
-    )
+    maze = MazeData(grid=[[0xB, 0xF, 0xE]], entry=(0, 0), exit=(2, 0), path="")
     tiles = build_tiles(maze, show_path=False)
     assert tiles[1][3] == Tile.PATTERN
 
@@ -113,9 +111,7 @@ def test_interactive_theme() -> None:
 
 
 def test_interactive_regenerate() -> None:
-    other = MazeData(
-        grid=[[0xD, 0x7]], entry=(0, 0), exit=(1, 0), path="E"
-    )
+    other = MazeData(grid=[[0xD, 0x7]], entry=(0, 0), exit=(1, 0), path="E")
     output = run_with(["1", "4"], other)
     assert "██EN  EX██" in output
 
@@ -140,5 +136,6 @@ def test_interactive_eof() -> None:
     def eof(_prompt: str) -> str:
         raise EOFError
 
-    run_interactive(SMALL, lambda: SMALL, color=False, input_fn=eof,
-                    out=io.StringIO())
+    run_interactive(
+        SMALL, lambda: SMALL, color=False, input_fn=eof, out=io.StringIO()
+    )

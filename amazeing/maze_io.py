@@ -106,7 +106,7 @@ def parse_maze(text: str) -> MazeData:
         blank = lines.index("")
     except ValueError:
         raise MazeFileError("missing empty line after the grid") from None
-    rows, footer = lines[:blank], lines[blank + 1:]
+    rows, footer = lines[:blank], lines[blank + 1 :]
     if not rows:
         raise MazeFileError("empty grid")
     if len(footer) != 3:
